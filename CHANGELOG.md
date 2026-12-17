@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/DimQ1/deepseek-v4-for-copilot/compare/v0.10.1...v0.12.0) (2026-12-17)
+
+* Discover current chat models and capabilities from the official DeepSeek catalog while preserving bundled models for offline use and custom endpoints.
+* Stabilize tool ordering for context caching, report actual cache usage, and do not dispatch incomplete streamed tool calls.
+* Respect `Retry-After` without retrying interrupted streams.
+* Install or update the VSIX through GitHub Releases. The PowerShell updater verifies the release asset's SHA-256 before installing.
+
 ## [0.10.1](https://github.com/DimQ1/deepseek-v4-for-copilot/compare/v0.10.0...v0.10.1) (2026-10-27)
 
 

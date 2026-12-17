@@ -247,6 +247,7 @@ const zh: Translations = {
 	// Extension
 	'extension.activateFailed': 'DeepSeek 激活失败，请运行 "DeepSeek: 显示日志" 查看详情。',
 	'extension.welcomeFailed': '欢迎引导加载异常',
+	'extension.openGitHubReleaseFailed': '无法打开 GitHub 发布页面。请在浏览器中访问 {0}。',
 	'extension.openRequestDumpsFolderFailed':
 		'打开请求 dump 目录失败，请运行 "DeepSeek: 显示日志" 查看详情。',
 };
@@ -520,6 +521,7 @@ const en: Translations = {
 	// Extension
 	'extension.activateFailed': 'DeepSeek failed to activate. Run "DeepSeek: Show Logs" for details.',
 	'extension.welcomeFailed': 'Failed to show DeepSeek welcome prompt',
+	'extension.openGitHubReleaseFailed': 'Could not open GitHub Releases. Open {0} in your browser.',
 	'extension.openRequestDumpsFolderFailed':
 		'Failed to open request dumps folder. Run "DeepSeek: Show Logs" for details.',
 };

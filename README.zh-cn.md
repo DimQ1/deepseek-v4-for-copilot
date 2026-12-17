@@ -2,12 +2,10 @@
 
 <p align="center">
   <!-- marketplace-readme:remove-start -->
-  <a href="https://marketplace.visualstudio.com/items?itemName=Vizards.deepseek-v4-for-copilot"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-Install-007ACC?logo=visualstudiocode&logoColor=white&style=for-the-badge" alt="从 VS Code Marketplace 安装"></a>
-  <a href="https://open-vsx.org/extension/Vizards/deepseek-v4-for-copilot"><img src="https://img.shields.io/badge/Open%20VSX-Install-6A4FB6?style=for-the-badge" alt="从 Open VSX 安装"></a>
+  <a href="https://github.com/DimQ1/deepseek-v4-for-copilot/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Releases-Download%20VSIX-181717?logo=github&style=for-the-badge" alt="从 GitHub Releases 下载最新版 VSIX"></a>
   <br/>
   <!-- marketplace-readme:remove-end -->
-  <img src="https://img.shields.io/github/v/release/Vizards/deepseek-v4-for-copilot?style=for-the-badge&label=Version" alt="版本" />
-  <img src="https://vsmarketplacebadges.dev/installs-short/Vizards.deepseek-v4-for-copilot.svg?style=for-the-badge" alt="安装量" />
+  <img src="https://img.shields.io/github/v/release/DimQ1/deepseek-v4-for-copilot?style=for-the-badge&label=Version" alt="版本" />
 </p>
 
 <p align="center">
@@ -77,12 +75,18 @@ API Key 存储在 VS Code 的 `SecretStorage` 中（macOS 钥匙串 / Windows �
 - GitHub Copilot 订阅（Free / Pro / Enterprise——免费版即可使用）
 - DeepSeek API Key，从 [platform.deepseek.com](https://platform.deepseek.com) 获取；使用自定义 `deepseek-copilot.baseUrl` 时也可使用兼容的 provider token
 
-### 安装方式
+### 从 GitHub 安装或更新
 
-根据你所使用的编辑器选择对应的注册表安装：
+此分支通过 [GitHub Releases](https://github.com/DimQ1/deepseek-v4-for-copilot/releases/latest) 提供 VSIX，无需使用 VS Code Marketplace 或 Open VSX。也可在 VS Code 中运行 **DeepSeek: 在 GitHub 上检查更新** 来打开同一页面。
 
-1. **Microsoft VS Code** — 从 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Vizards.deepseek-v4-for-copilot) 安装。
-2. **使用 Open VSX 的编辑器** — 从 [Open VSX](https://open-vsx.org/extension/Vizards/deepseek-v4-for-copilot) 安装。
+- **手动：** 下载 `.vsix`，在 VS Code 中运行 **扩展: 从 VSIX 安装...**，然后重新加载窗口。
+- **PowerShell：** 下载 [Update-DeepSeekCopilot.ps1](https://github.com/DimQ1/deepseek-v4-for-copilot/releases/latest/download/Update-DeepSeekCopilot.ps1)，或在仓库目录下运行：
+
+  ```powershell
+  .\scripts\Update-DeepSeekCopilot.ps1
+  ```
+
+  更新脚本使用 `PATH` 中的 `code`（指定 `-Insiders` 时使用 `code-insiders`），校验 GitHub 发布资产的 SHA-256，不重复安装或降级。可使用 `-WhatIf` 预览。若希望继续使用此分支，请在 VS Code 中关闭此扩展的 Marketplace 自动更新。
 
 ### 使用步骤
 

@@ -18,6 +18,12 @@ export function registerCommands(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('deepseek-copilot.getApiKey', () =>
 			vscode.env.openExternal(vscode.Uri.parse(EXTERNAL_URLS.deepseek.apiKeys)),
 		),
+		vscode.commands.registerCommand('deepseek-copilot.openGitHubRelease', async () => {
+			const url = EXTERNAL_URLS.github.latestRelease;
+			if (!(await vscode.env.openExternal(vscode.Uri.parse(url)))) {
+				void vscode.window.showErrorMessage(t('extension.openGitHubReleaseFailed', url));
+			}
+		}),
 		vscode.commands.registerCommand('deepseek-copilot.openSettings', () =>
 			vscode.commands.executeCommand('workbench.action.openSettings', 'deepseek-copilot'),
 		),

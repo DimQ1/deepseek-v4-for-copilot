@@ -3,12 +3,12 @@
   "displayName": "DeepSeek V4 for Copilot Chat",
   "description": "Use DeepSeek V4.1 Flash in Copilot Chat with native vision, Vision Proxy, reasoning, and agent tools.",
   "icon": "resources/icon.png",
-  "version": "0.10.1",
+  "version": "0.12.0",
   "publisher": "Vizards",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Vizards/deepseek-v4-for-copilot"
+    "url": "https://github.com/DimQ1/deepseek-v4-for-copilot"
   },
   "engines": {
     "vscode": "^1.116.0",
@@ -55,6 +55,10 @@
       {
         "command": "deepseek-copilot.getApiKey",
         "title": "%deepseek-copilot.command.getApiKey%"
+      },
+      {
+        "command": "deepseek-copilot.openGitHubRelease",
+        "title": "%deepseek-copilot.command.openGitHubRelease%"
       },
       {
         "command": "deepseek-copilot.clearApiKey",

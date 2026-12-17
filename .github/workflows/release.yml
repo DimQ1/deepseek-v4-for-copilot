@@ -1,6 +1,6 @@
 name: Release
 
-# Open VSX trusts one workflow filename, so automatic and rescue publishing live here.
+# GitHub Releases are the default. Store publishing requires an explicit opt-in.
 
 on:
   push:
@@ -16,12 +16,12 @@ on:
         description: Publish this tag to the VS Code Marketplace.
         required: false
         type: boolean
-        default: true
+        default: false
       publish_open_vsx:
         description: Publish this tag to Open VSX.
         required: false
         type: boolean
-        default: true
+        default: false
       attach_github_release:
         description: Attach the VSIX to the existing GitHub Release.
         required: false
@@ -88,9 +88,16 @@ jobs:
             exit 1
           fi
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+          {
+            printf 'files<<ASSETS\n%s\n' "${files[0]}"
+            if [[ -f scripts/Update-DeepSeekCopilot.ps1 ]]; then
+              printf '%s\n' scripts/Update-DeepSeekCopilot.ps1
+            fi
+            printf 'ASSETS\n'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Sign in with Entra workload identity federation
-        if: vars.PUBLISH_VSCODE_MARKETPLACE != 'false'
+        if: vars.PUBLISH_VSCODE_MARKETPLACE == 'true'
         uses: azure/login@v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -98,18 +105,18 @@ jobs:
           allow-no-subscriptions: true
 
       - name: Publish to VS Code Marketplace
-        if: vars.PUBLISH_VSCODE_MARKETPLACE != 'false'
+        if: vars.PUBLISH_VSCODE_MARKETPLACE == 'true'
         run: npm exec -- vsce publish --azure-credential --packagePath "${{ steps.vsix.outputs.path }}" --skip-duplicate
 
       - name: Publish to Open VSX
-        if: vars.PUBLISH_OPEN_VSX != 'false'
+        if: vars.PUBLISH_OPEN_VSX == 'true'
         run: npm exec -- ovsx publish --trusted-publishing --skip-duplicate "${{ steps.vsix.outputs.path }}"
 
       - name: Attach VSIX to GitHub Release
         uses: softprops/action-gh-release@v2.6.2
         with:
           tag_name: ${{ needs.release.outputs.tag_name }}
-          files: ${{ steps.vsix.outputs.path }}
+          files: ${{ steps.vsix.outputs.files }}
           fail_on_unmatched_files: true
 
       - name: Show release info
@@ -170,6 +177,13 @@ jobs:
             exit 1
           fi
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+          {
+            printf 'files<<ASSETS\n%s\n' "${files[0]}"
+            if [[ -f scripts/Update-DeepSeekCopilot.ps1 ]]; then
+              printf '%s\n' scripts/Update-DeepSeekCopilot.ps1
+            fi
+            printf 'ASSETS\n'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Sign in with Entra workload identity federation
         if: inputs.publish_vscode_marketplace == true
@@ -192,5 +206,5 @@ jobs:
         uses: softprops/action-gh-release@v2.6.2
         with:
           tag_name: ${{ inputs.tag_name }}
-          files: ${{ steps.vsix.outputs.path }}
+          files: ${{ steps.vsix.outputs.files }}
           fail_on_unmatched_files: true

@@ -75,6 +75,8 @@ jobs:
 
       - run: npm run format:check
 
+      - run: npm run test --if-present
+
       - run: rm -rf dist && mkdir -p dist && npm run package
 
       - name: Locate VSIX
@@ -89,11 +91,16 @@ jobs:
             exit 1
           fi
           echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+          if [[ -f scripts/Update-DeepSeekCopilot.ps1 ]]; then
+            cp scripts/Update-DeepSeekCopilot.ps1 dist/
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.meta.outputs.tag_name }}-vsix
-          path: ${{ steps.vsix.outputs.path }}
+          path: |
+            ${{ steps.vsix.outputs.path }}
+            dist/Update-DeepSeekCopilot.ps1
           if-no-files-found: error
           retention-days: 90
 
@@ -114,8 +121,11 @@ jobs:
           name: ${{ needs.build.outputs.tag_name }}
           generate_release_notes: true
           prerelease: ${{ inputs.prerelease == true }}
-          files: dist/*.vsix
+          files: dist/*
           fail_on_unmatched_files: true
           body: |
             Install locally: download the `.vsix` below and run
             `code --install-extension <file>.vsix`, then reload the VS Code window.
+
+            For automatic updates from GitHub Releases, download and run
+            `Update-DeepSeekCopilot.ps1` in PowerShell.

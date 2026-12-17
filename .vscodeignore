@@ -3,6 +3,7 @@ README.md
 README.zh-cn.md
 src/**
 test/**
+scripts/**
 out/**/*.map
 out/**/*.d.ts
 out/**/*.d.ts.map

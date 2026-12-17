@@ -1,6 +1,7 @@
 {
   "deepseek-copilot.command.setApiKey": "DeepSeek: Set API Key",
   "deepseek-copilot.command.getApiKey": "DeepSeek: Get API Key",
+  "deepseek-copilot.command.openGitHubRelease": "DeepSeek: Check for Updates on GitHub",
   "deepseek-copilot.command.clearApiKey": "DeepSeek: Clear API Key",
   "deepseek-copilot.command.resetBaseUrl": "DeepSeek: Reset Base URL",
   "deepseek-copilot.command.setVisionModel": "DeepSeek: Configure Vision Proxy",

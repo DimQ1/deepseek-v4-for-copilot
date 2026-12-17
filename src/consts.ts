@@ -11,6 +11,9 @@ import type { ModelDefinition } from './types';
 export const CONFIG_SECTION = 'deepseek-copilot';
 
 export const EXTERNAL_URLS = {
+	github: {
+		latestRelease: 'https://github.com/DimQ1/deepseek-v4-for-copilot/releases/latest',
+	},
 	deepseek: {
 		apiKeys: 'https://platform.deepseek.com/api_keys',
 		usage: 'https://platform.deepseek.com/usage',

@@ -1,6 +1,7 @@
 {
   "deepseek-copilot.command.setApiKey": "DeepSeek: 设置 API Key",
   "deepseek-copilot.command.getApiKey": "DeepSeek: 获取 API Key",
+  "deepseek-copilot.command.openGitHubRelease": "DeepSeek: 在 GitHub 上检查更新",
   "deepseek-copilot.command.clearApiKey": "DeepSeek: 清除 API Key",
   "deepseek-copilot.command.resetBaseUrl": "DeepSeek: 重置 Base URL",
   "deepseek-copilot.command.setVisionModel": "DeepSeek: 配置视觉代理",

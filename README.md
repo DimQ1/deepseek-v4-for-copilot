@@ -2,12 +2,10 @@
 
 <p align="center">
   <!-- marketplace-readme:remove-start -->
-  <a href="https://marketplace.visualstudio.com/items?itemName=Vizards.deepseek-v4-for-copilot"><img src="https://img.shields.io/badge/VS%20Code%20Marketplace-Install-007ACC?logo=visualstudiocode&logoColor=white&style=for-the-badge" alt="Install from VS Code Marketplace"></a>
-  <a href="https://open-vsx.org/extension/Vizards/deepseek-v4-for-copilot"><img src="https://img.shields.io/badge/Open%20VSX-Install-6A4FB6?style=for-the-badge" alt="Install from Open VSX"></a>
+  <a href="https://github.com/DimQ1/deepseek-v4-for-copilot/releases/latest"><img src="https://img.shields.io/badge/GitHub%20Releases-Download%20VSIX-181717?logo=github&style=for-the-badge" alt="Download the latest VSIX from GitHub Releases"></a>
   <br/>
   <!-- marketplace-readme:remove-end -->
-  <img src="https://img.shields.io/github/v/release/Vizards/deepseek-v4-for-copilot?style=for-the-badge&label=Version" alt="Version" />
-  <img src="https://vsmarketplacebadges.dev/installs-short/Vizards.deepseek-v4-for-copilot.svg?style=for-the-badge" alt="Installs" />
+  <img src="https://img.shields.io/github/v/release/DimQ1/deepseek-v4-for-copilot?style=for-the-badge&label=Version" alt="Version" />
 </p>
 
 <p align="center">
@@ -77,12 +75,18 @@ Pure VS Code API + Node.js built-ins. No Python, no Docker, no local proxy serve
 - GitHub Copilot subscription (Free / Pro / Enterprise — the free tier works)
 - DeepSeek API key from [platform.deepseek.com](https://platform.deepseek.com), or a compatible provider token when using a custom `deepseek-copilot.baseUrl`
 
-### Installation
+### Install or update from GitHub
 
-Install from the registry used by your editor:
+This fork distributes its VSIX through [GitHub Releases](https://github.com/DimQ1/deepseek-v4-for-copilot/releases/latest), without requiring the VS Code Marketplace or Open VSX. In VS Code, **DeepSeek: Check for Updates on GitHub** opens the same page.
 
-1. **Microsoft VS Code** — install from [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Vizards.deepseek-v4-for-copilot).
-2. **Editors that use Open VSX** — install from [Open VSX](https://open-vsx.org/extension/Vizards/deepseek-v4-for-copilot).
+- **Manual:** download the `.vsix`, then run **Extensions: Install from VSIX...** in VS Code and reload the window.
+- **PowerShell:** download [Update-DeepSeekCopilot.ps1](https://github.com/DimQ1/deepseek-v4-for-copilot/releases/latest/download/Update-DeepSeekCopilot.ps1), or run it from a checkout:
+
+  ```powershell
+  .\scripts\Update-DeepSeekCopilot.ps1
+  ```
+
+  The updater uses `code` on your `PATH` (`-Insiders` uses `code-insiders`), checks the GitHub asset's SHA-256, and never reinstalls or downgrades an up-to-date extension. Pass `-WhatIf` to preview without installing. To stay on this fork, disable Marketplace auto-updates for this extension in VS Code.
 
 ### Usage
 
