@@ -1,5 +1,6 @@
 import vscode from 'vscode';
 import { createUserFacingError } from '../client';
+import { getPromptCacheUsage } from '../client/usage';
 import { t } from '../i18n';
 import { logger } from '../logger';
 import type { DeepSeekToolCall, DeepSeekUsage } from '../types';
@@ -279,13 +280,13 @@ function reportCopilotContextUsage(
 	usage: DeepSeekUsage,
 	requestKind: RequestKind,
 ): void {
+	const { hit } = getPromptCacheUsage(usage);
 	const data = {
 		prompt_tokens: usage.prompt_tokens,
 		completion_tokens: usage.completion_tokens,
 		total_tokens: usage.total_tokens,
-		prompt_tokens_details: {
-			cached_tokens: usage.prompt_cache_hit_tokens ?? 0,
-		},
+		...(hit === undefined ? {} : { prompt_tokens_details: { cached_tokens: hit } }),
+		completion_tokens_details: usage.completion_tokens_details,
 	};
 
 	try {

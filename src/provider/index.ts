@@ -8,10 +8,10 @@ import {
 	getToolsLimit,
 	getToolsLimitBehavior,
 } from '../config';
-import { MODELS } from '../consts';
 import { isOfficialDeepSeekBaseUrl, normalizeBaseUrl } from '../endpoint';
 import { t } from '../i18n';
 import { logger } from '../logger';
+import { MODEL_CATALOG_TTL_MS, OfficialModelCatalog } from './catalog';
 import { createCacheDiagnosticsRecorder, dumpProviderInput } from './debug';
 import { toChatInfo } from './models';
 import { BalanceCurrencyResolver } from './pricing/currency';
@@ -41,6 +41,7 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider {
 		this.onDidChangeLanguageModelChatInformationEmitter.event;
 
 	private readonly cacheDiagnostics = createCacheDiagnosticsRecorder();
+	private readonly modelCatalog = new OfficialModelCatalog();
 	private readonly toolBudgetNotices = new ToolBudgetNoticeTracker();
 	private readonly globalState: vscode.Memento;
 
@@ -67,10 +68,16 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider {
 		this.pricingRefreshScheduler = new PricingRefreshScheduler(() =>
 			this.onDidChangeLanguageModelChatInformationEmitter.fire(),
 		);
+		const catalogRefreshTimer = setInterval(() => {
+			if (isOfficialDeepSeekBaseUrl(normalizeBaseUrl(getBaseUrl()))) {
+				this.refreshModelPicker();
+			}
+		}, MODEL_CATALOG_TTL_MS);
 
 		context.subscriptions.push(
 			this.onDidChangeLanguageModelChatInformationEmitter,
 			this.pricingRefreshScheduler,
+			new vscode.Disposable(() => clearInterval(catalogRefreshTimer)),
 			// Settings-based fallback API key + base URL changes.
 			vscode.workspace.onDidChangeConfiguration((e) => {
 				if (
@@ -128,6 +135,7 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider {
 	}
 
 	private invalidateCurrencyAndRefreshModels(): void {
+		this.modelCatalog.invalidate();
 		void this.balanceCurrencyResolver
 			.invalidate()
 			.catch((error) => logger.warn('Failed to invalidate DeepSeek balance currency', error))
@@ -142,19 +150,27 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider {
 
 	async provideLanguageModelChatInformation(
 		_options: vscode.PrepareLanguageModelChatModelOptions,
-		_token: vscode.CancellationToken,
+		token: vscode.CancellationToken,
 	): Promise<vscode.LanguageModelChatInformation[]> {
-		const hasKey = await this.authManager.hasApiKey();
+		const baseUrl = normalizeBaseUrl(getBaseUrl());
+		const apiKey = await this.authManager.getApiKey();
+		if (token.isCancellationRequested) {
+			return [];
+		}
 		const pricingCurrency = this.balanceCurrencyResolver.getDisplayCurrency();
-		const isOfficialEndpoint = isOfficialDeepSeekBaseUrl(normalizeBaseUrl(getBaseUrl()));
+		const isOfficialEndpoint = isOfficialDeepSeekBaseUrl(baseUrl);
 		const now = new Date();
-		if (hasKey) {
+		if (apiKey) {
 			this.balanceCurrencyResolver.refreshInBackground();
 		}
-		return MODELS.map((model) =>
+		const models = await this.modelCatalog.getModels(baseUrl, apiKey, getApiModelId);
+		if (token.isCancellationRequested) {
+			return [];
+		}
+		return models.map((model) =>
 			toChatInfo(
 				model,
-				hasKey,
+				Boolean(apiKey),
 				pricingCurrency,
 				now,
 				isOfficialEndpoint && getApiModelId(model.id) === model.id,
@@ -199,6 +215,7 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider {
 
 		const prepared = await prepareChatRequest({
 			authManager: this.authManager,
+			modelCatalog: this.modelCatalog,
 			globalStorageUri: this.globalStorageUri,
 			storageUri: this.storageUri,
 			modelInfo,

@@ -33,7 +33,7 @@
 ## 功能特性
 
 ### DeepSeek 模型出现在模型选择器中
-选择器包含 V4.1 Flash、V4 Pro，并保留旧 Flash 模型名对应的入口，支持长上下文、工具调用和可配置的思考强度。
+使用官方端点并配置 API Key 后，选择器会从 [DeepSeek 的 `/models` 接口](https://api-docs.deepseek.com/api/list-models/)获取对话模型、Token 上限、图片支持和思考强度，并定期检查更新。扩展保留内置入口（Flash、Pro 和旧版 Flash 别名），以便离线和使用自定义端点时仍可选择。
 
 ### 原生视觉与视觉代理
 可以根据对话需要选择不同的图片处理路径：
@@ -41,7 +41,9 @@
 - **DeepSeek V4.1 Flash 和 Flash Vision Exp** 直接处理图片附件，不经过视觉代理。
 - **DeepSeek V4 Flash 和 Pro** 入口使用视觉代理：先由支持图片输入的模型描述附件，再将描述连同对话内容交给 DeepSeek 主模型。自动模式会在可用时选择 Flash Vision Exp，同时继续支持显式配置其他 VS Code 模型或 API 端点。
 
-[上下文缓存](https://api-docs.deepseek.com/zh-cn/guides/kv_cache/)命中需要完整匹配已有的缓存前缀。
+DeepSeek 自动启用[上下文缓存](https://api-docs.deepseek.com/zh-cn/guides/kv_cache/)。扩展向官方 API 发送顺序稳定的工具列表，并根据 API 的用量数据报告缓存命中与未命中。增减工具仍可能导致缓存前缀不匹配。启用思考和工具时，扩展会回传此前助手轮次的思考内容。如果 Copilot 要求调用工具，扩展会按 API 要求为该请求关闭思考。
+
+开始流式传输前，客户端会对 HTTP `429`、`500` 和 `503` 重试一次。客户端遵循 `Retry-After`；如果等待时间超过 10 秒，则直接报告错误。流式传输中断后不会自动重试。
 
 <p align="center">
   <img src="resources/screenshots/03-vision.png" alt="将图片拖入 Copilot Chat，DeepSeek 通过视觉代理响应" width="800">
@@ -108,7 +110,7 @@ API Key 存储在 VS Code 的 `SecretStorage` 中（macOS 钥匙串 / Windows �
 |---|---|---|
 | `deepseek-copilot.baseUrl` | `https://api.deepseek.com` | API 端点——可改为自托管或代理部署地址 |
 | `deepseek-copilot.requestHeaders` | `{}` | 聊天补全请求的自定义请求头。[配置说明](https://github.com/Vizards/deepseek-v4-for-copilot/blob/main/docs/settings/request-headers.zh.md) |
-| `deepseek-copilot.maxTokens` | `0` | 最大输出 Token 数（`0` = API 默认值）。可用于成本控制 |
+| `deepseek-copilot.maxTokens` | `0` | 最大输出 Token 数（`0` = API 默认值）。使用官方 API 时不会超过模型上限 |
 | `deepseek-copilot.modelIdOverrides` | 预填官方 ID 映射 | 各 DeepSeek 模型入口对应的 API 模型 ID。仅在使用模型名不同的兼容第三方 API 时修改 |
 | `deepseek-copilot.debugMode` | `minimal` | 诊断模式：`minimal` 仅上报 token 用量，`metadata` 输出隐私安全日志，`verbose` 将完整请求 dump 和 pipeline snapshot 写入扩展 global storage。完整 dump 可能包含敏感提示词文本、工具定义、文件片段和图片描述。使用 `DeepSeek: 打开请求 Dump 目录` 打开 dump 位置 |
 | `deepseek-copilot.visionModel` | *(自动)* | V4 Flash 和 Pro 使用的视觉代理。自动模式会在可用时选择 Flash Vision Exp；也可通过 `DeepSeek: 配置视觉代理` 改用其他 VS Code 模型或 API 端点 |

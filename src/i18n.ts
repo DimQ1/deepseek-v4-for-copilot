@@ -190,6 +190,7 @@ const zh: Translations = {
 	'vision.proxy.error.unknown': '未知错误',
 
 	// Request
+	'request.modelUnavailable': '当前无法使用 DeepSeek 模型 {0}。请从模型选择器中选择其他模型。',
 	'request.toolsLimitExceeded':
 		'`deepseek-copilot.toolsLimit` 限制单次请求最多 {0} 个 functions，当前请求包含 {1} 个。请用 VS Code 的 Configure Tools 关闭不常用的工具、调高上限，或将 `deepseek-copilot.toolsLimitBehavior` 设为 `trim`，自动裁剪工具列表。',
 	'notice.toolBudget':
@@ -210,12 +211,19 @@ const zh: Translations = {
 	'error.http.401.withCreateApiKeyLink':
 		'[{0}] API Key 错误，认证失败。请检查您的 API Key 是否正确。如没有 API key，请先[创建 API Key]({1})。',
 	'error.http.402': '[{0}] 账号余额不足。请确认账户余额，并前往充值页面进行充值。',
+	'error.http.408': '[{0}] 请求超时。请检查网络连接后重试。',
+	'error.http.413': '[{0}] 请求过大。请减少附件大小或缩短请求后重试。',
 	'error.http.422': '[{0}] 请求体参数错误。请根据错误信息提示修改相关参数。',
-	'error.http.429': '[{0}] 请求速率（TPM 或 RPM）达到上限。请合理规划您的请求速率。',
+	'error.http.429': '[{0}] 请求速率或并发数达到上限。请等待其他请求完成后重试。',
 	'error.http.500': '[{0}] 服务器内部故障。请等待后重试。',
 	'error.http.503': '[{0}] 服务器负载过高。请稍后重试您的请求。',
+	'error.http.504': '[{0}] 服务未能按时完成请求。请稍后重试，或减小请求大小。',
 	'error.http.generic': '[{0}] 服务返回错误响应。',
 	'error.http.serverMessage': '服务端提示：{0}',
+	'error.stream.interrupted': 'DeepSeek 响应流在完成前断开。请重试。',
+	'error.stream.invalidChunk': 'DeepSeek 返回了无效的流数据。请重试。',
+	'error.stream.finishReason': 'DeepSeek 中断了生成：{0}。',
+	'error.stream.toolCallsIncomplete': 'DeepSeek 未返回完整的工具调用。未执行这些工具，请重试。',
 	'error.action.setApiKey': '设置 API Key',
 	'error.action.createApiKey': '创建 API Key',
 	'error.action.viewUsage': '用量',
@@ -439,6 +447,8 @@ const en: Translations = {
 	'vision.proxy.error.unknown': 'unknown',
 
 	// Request
+	'request.modelUnavailable':
+		'The DeepSeek model {0} is unavailable. Select another model in the picker.',
 	'request.toolsLimitExceeded':
 		'`deepseek-copilot.toolsLimit` allows at most {0} functions per request, but this request contains {1}. Use VS Code Configure Tools to disable tools you rarely use, raise the limit, or set `deepseek-copilot.toolsLimitBehavior` to `trim` to send a trimmed tool list automatically.',
 	'notice.toolBudget':
@@ -462,16 +472,26 @@ const en: Translations = {
 		"[{0}] Authentication fails due to the wrong API key. Please check your API key. If you don't have one, please [create an API key]({1}) first.",
 	'error.http.402':
 		"[{0}] You have run out of balance. Please check your account's balance, and go to the Top up page to add funds.",
+	'error.http.408': '[{0}] The request timed out. Check your connection and retry.',
+	'error.http.413':
+		'[{0}] The request is too large. Reduce the attachment size or shorten the request and retry.',
 	'error.http.422':
 		'[{0}] Your request contains invalid parameters. Please modify your request parameters according to the hints in the error message.',
 	'error.http.429':
-		'[{0}] You are sending requests too quickly. Please pace your requests reasonably.',
+		'[{0}] The rate or concurrency limit was reached. Wait for other requests to finish and retry.',
 	'error.http.500':
 		'[{0}] Our server encounters an issue. Please retry your request after a brief wait.',
 	'error.http.503':
 		'[{0}] The server is overloaded due to high traffic. Please retry your request after a brief wait.',
+	'error.http.504':
+		'[{0}] The server did not finish in time. Retry later or send a smaller request.',
 	'error.http.generic': '[{0}] The service returned an error response.',
 	'error.http.serverMessage': 'Server message: {0}',
+	'error.stream.interrupted': 'The DeepSeek response stream ended before completion. Please retry.',
+	'error.stream.invalidChunk': 'DeepSeek returned invalid streaming data. Please retry.',
+	'error.stream.finishReason': 'DeepSeek interrupted generation: {0}.',
+	'error.stream.toolCallsIncomplete':
+		'DeepSeek did not return complete tool calls. No tools from this response were run; please retry.',
 	'error.action.setApiKey': 'Set API Key',
 	'error.action.createApiKey': 'Create API Key',
 	'error.action.viewUsage': 'Usage',

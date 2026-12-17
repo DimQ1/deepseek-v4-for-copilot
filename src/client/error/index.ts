@@ -195,6 +195,10 @@ function getHttpErrorMessage(status: number, createApiKeyUrl?: string): string {
 				: t('error.http.401', status);
 		case 402:
 			return t('error.http.402', status);
+		case 408:
+			return t('error.http.408', status);
+		case 413:
+			return t('error.http.413', status);
 		case 422:
 			return t('error.http.422', status);
 		case 429:
@@ -203,6 +207,8 @@ function getHttpErrorMessage(status: number, createApiKeyUrl?: string): string {
 			return t('error.http.500', status);
 		case 503:
 			return t('error.http.503', status);
+		case 504:
+			return t('error.http.504', status);
 		default:
 			return t('error.http.generic', status);
 	}

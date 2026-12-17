@@ -53,6 +53,8 @@ export interface DeepSeekUsage {
 	total_tokens: number;
 	prompt_cache_hit_tokens?: number;
 	prompt_cache_miss_tokens?: number;
+	prompt_tokens_details?: { cached_tokens?: number };
+	completion_tokens_details?: { reasoning_tokens?: number; safety_tokens?: number };
 }
 
 export interface DeepSeekRequest {
@@ -82,8 +84,8 @@ export interface DeepSeekStreamChunk {
 		index: number;
 		delta: {
 			role?: string;
-			content?: string;
-			reasoning_content?: string;
+			content?: string | null;
+			reasoning_content?: string | null;
 			tool_calls?: Array<{
 				index: number;
 				id?: string;
@@ -96,7 +98,8 @@ export interface DeepSeekStreamChunk {
 		};
 		finish_reason: string | null;
 	}>;
-	usage?: DeepSeekUsage;
+	usage?: DeepSeekUsage | null;
+	error?: { message?: string };
 }
 
 // ---- Stream callbacks ----

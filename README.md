@@ -33,7 +33,7 @@ Love DeepSeek's price-performance but don't want to give up GitHub Copilot's age
 ## Features
 
 ### DeepSeek models in the model picker
-The picker includes V4.1 Flash, V4 Pro, and entries for the legacy Flash model names, with long context, tool calling, and configurable thinking effort.
+With an API key on the official endpoint, the picker discovers chat models, token limits, image support, and thinking effort from [DeepSeek's `/models` catalog](https://api-docs.deepseek.com/api/list-models/). The extension checks for updates periodically and keeps the bundled entries (Flash, Pro, and the legacy Flash aliases) for offline use and custom endpoints.
 
 ### Native Vision and Vision Proxy
 Choose the image path that fits the conversation:
@@ -41,7 +41,9 @@ Choose the image path that fits the conversation:
 - **DeepSeek V4.1 Flash and Flash Vision Exp** handle image attachments natively, without Vision Proxy.
 - The **DeepSeek V4 Flash and Pro** entries use Vision Proxy: an image-capable model first describes each attachment, then the main DeepSeek model receives the description with the conversation. Auto mode selects Flash Vision Exp when available, while an explicitly configured VS Code model or API endpoint remains supported.
 
-[Context caching](https://api-docs.deepseek.com/guides/kv_cache/) requires a full match with a cached prefix.
+[Context caching](https://api-docs.deepseek.com/guides/kv_cache/) is automatic on DeepSeek. The provider sends tools in a stable order on the official API and reports cache hits and misses from the API's usage data. Adding or removing tools can still invalidate a cached prefix. With thinking and tools enabled, it replays the reasoning from earlier assistant turns. If Copilot requires a tool call, the provider disables thinking for that request, as required by the API.
+
+The client retries HTTP `429`, `500`, and `503` once before streaming starts. It respects `Retry-After` and reports the error immediately if the requested wait exceeds 10 seconds. An interrupted stream is not retried automatically.
 
 <p align="center">
   <img src="resources/screenshots/03-vision.png" alt="Dropping an image into Copilot Chat and DeepSeek responding to it via the vision proxy" width="800">
@@ -108,7 +110,7 @@ All four entries support thinking mode, tool calling, and 1M token context. See 
 |---|---|---|
 | `deepseek-copilot.baseUrl` | `https://api.deepseek.com` | API endpoint — change for self-hosted / proxied deployments |
 | `deepseek-copilot.requestHeaders` | `{}` | Custom headers for chat completions. [Configuration guide](https://github.com/Vizards/deepseek-v4-for-copilot/blob/main/docs/settings/request-headers.en.md) |
-| `deepseek-copilot.maxTokens` | `0` | Max output tokens (`0` = API default). Useful for cost control |
+| `deepseek-copilot.maxTokens` | `0` | Max output tokens (`0` = API default). Capped at the model's limit on the official API |
 | `deepseek-copilot.modelIdOverrides` | prefilled official ID map | API model IDs to send for each DeepSeek model entry. Change only for compatible third-party APIs with different model names |
 | `deepseek-copilot.debugMode` | `minimal` | Diagnostic mode: `minimal` for token usage only, `metadata` for privacy-preserving logs, or `verbose` for full request dumps and pipeline snapshots under extension global storage. Full dumps may include sensitive prompt text, tool schemas, file snippets, and image descriptions. Use `DeepSeek: Open Request Dumps Folder` to open the dump location |
 | `deepseek-copilot.visionModel` | *(auto)* | Vision Proxy used by V4 Flash and Pro. Auto mode selects Flash Vision Exp when available; configure another VS Code model or API endpoint with `DeepSeek: Configure Vision Proxy` |

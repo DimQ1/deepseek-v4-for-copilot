@@ -1,4 +1,5 @@
 import type { CancellationToken } from 'vscode';
+import { t } from '../i18n';
 import { safeStringify } from '../json';
 import { logger } from '../logger';
 import type {
@@ -59,14 +60,15 @@ export class DeepSeekClient {
 			}
 
 			const delayMs = resolveRetryDelayMs(response.headers.get('retry-after'));
+			if (delayMs > MAX_RETRY_DELAY_MS) {
+				throw await createHttpError(response, { baseUrl: this.baseUrl, request });
+			}
 			logger.warn(
 				`DeepSeek API returned HTTP ${response.status}; retrying in ${delayMs}ms (attempt ${attempt + 1}/${MAX_HTTP_RETRIES})`,
 			);
-			await response.body?.cancel().catch(() => undefined);
+			await response.body?.cancel();
 			await sleep(delayMs, signal);
-			if (signal.aborted) {
-				throw await createHttpError(response, { baseUrl: this.baseUrl, request });
-			}
+			signal.throwIfAborted();
 		}
 	}
 
@@ -117,111 +119,70 @@ export class DeepSeekClient {
 			const decoder = new TextDecoder();
 			let buffer = '';
 			let latestUsage: DeepSeekUsage | undefined;
+			let finishReason: string | null = null;
+			let sawDone = false;
+			const pendingToolCalls = new Map<number, PendingToolCall>();
 
-			// Accumulate tool call deltas by index, then emit on finish_reason=stop/tool_calls
-			const pendingToolCalls = new Map<number, DeepSeekToolCall>();
-
-			while (true) {
-				if (cancellationToken?.isCancellationRequested) {
-					controller.abort();
-					return;
-				}
-
+			while (!sawDone) {
 				const { done, value } = await reader.read();
-				if (done) {
-					break;
-				}
-
-				buffer += decoder.decode(value, { stream: true });
+				controller.signal.throwIfAborted();
+				buffer += decoder.decode(value, { stream: !done });
 
 				const lines = buffer.split('\n');
-				buffer = lines.pop() || '';
+				buffer = done ? '' : (lines.pop() ?? '');
 
 				for (const line of lines) {
-					const trimmed = line.trim();
-
-					if (!trimmed || trimmed.startsWith(':')) {
+					if (!line.startsWith('data:')) {
 						continue;
 					}
 
-					if (trimmed === 'data: [DONE]') {
-						// Flush any remaining tool calls
-						for (const tc of pendingToolCalls.values()) {
-							callbacks.onToolCall(tc);
-						}
-						pendingToolCalls.clear();
-						reportFinalUsage(callbacks, latestUsage);
-						callbacks.onDone();
-						return;
+					const data = line.slice(5).trim();
+					if (data === '[DONE]') {
+						sawDone = true;
+						break;
 					}
-
-					if (!trimmed.startsWith('data: ')) {
+					if (!data) {
 						continue;
 					}
-
-					const jsonStr = trimmed.slice(6);
-					try {
-						const chunk: DeepSeekStreamChunk = JSON.parse(jsonStr);
-						const choice = chunk.choices?.[0];
-
-						// Some OpenAI-compatible providers emit usage on every streaming chunk.
-						// Keep only the latest value and report it once when the stream completes.
-						if (chunk.usage) {
-							latestUsage = chunk.usage;
-						}
-
-						if (!choice) {
-							continue;
-						}
-
-						// Thinking content → report with correct field name so VS Code renders collapsible blocks
-						const reasoning = choice.delta.reasoning_content;
-						if (reasoning) {
-							callbacks.onThinking(reasoning);
-						}
-
-						// Regular content
-						if (choice.delta.content) {
-							callbacks.onContent(choice.delta.content);
-						}
-
-						// Tool calls — accumulate deltas by index
-						if (choice.delta.tool_calls) {
-							for (const tc of choice.delta.tool_calls) {
-								let pending = pendingToolCalls.get(tc.index);
-								if (!pending && tc.id) {
-									pending = {
-										id: tc.id,
-										type: 'function',
-										function: { name: '', arguments: '' },
-									};
-									pendingToolCalls.set(tc.index, pending);
-								}
-								if (pending) {
-									if (tc.function?.name) {
-										pending.function.name += tc.function.name;
-									}
-									if (tc.function?.arguments) {
-										pending.function.arguments += tc.function.arguments;
-									}
-								}
-							}
-						}
-
-						// Flush pending tool calls on finish
-						if (choice.finish_reason === 'tool_calls' || choice.finish_reason === 'stop') {
-							for (const tc of pendingToolCalls.values()) {
-								callbacks.onToolCall(tc);
-							}
-							pendingToolCalls.clear();
-						}
-					} catch (e) {
-						logger.error('Failed to parse SSE chunk:', jsonStr.slice(0, 200), e);
+					const chunk = parseStreamChunk(data);
+					const choice = chunk.choices?.[0];
+					latestUsage = chunk.usage ?? latestUsage;
+					finishReason = choice?.finish_reason ?? finishReason;
+					const delta = choice?.delta;
+					if (delta?.reasoning_content) {
+						callbacks.onThinking(delta.reasoning_content);
 					}
+					if (delta?.content) {
+						callbacks.onContent(delta.content);
+					}
+					for (const call of delta?.tool_calls ?? []) {
+						appendToolCallDelta(pendingToolCalls, call);
+					}
+				}
+				if (done) {
+					break;
 				}
 			}
 
 			reportFinalUsage(callbacks, latestUsage);
+			if (!sawDone && !finishReason) {
+				throw new Error(t('error.stream.interrupted'));
+			}
+			if (
+				finishReason === 'aborted' ||
+				finishReason === 'content_filter' ||
+				finishReason === 'insufficient_system_resource'
+			) {
+				throw new Error(t('error.stream.finishReason', finishReason));
+			}
+			if (pendingToolCalls.size || finishReason === 'tool_calls') {
+				if (finishReason !== 'tool_calls' && finishReason !== 'stop') {
+					throw new Error(t('error.stream.toolCallsIncomplete'));
+				}
+				for (const call of finalizeToolCalls(pendingToolCalls)) {
+					callbacks.onToolCall(call);
+				}
+			}
 			callbacks.onDone();
 		} catch (error) {
 			if (isAbortError(error) && cancellationToken?.isCancellationRequested) {
@@ -231,9 +192,75 @@ export class DeepSeekClient {
 			logger.error('DeepSeek request failed:', formatRequestError(normalizedError));
 			callbacks.onError(normalizedError);
 		} finally {
+			controller.abort();
 			cancelListener?.dispose();
 		}
 	}
+}
+
+type ToolCallDelta = NonNullable<
+	DeepSeekStreamChunk['choices'][number]['delta']['tool_calls']
+>[number];
+
+interface PendingToolCall {
+	id?: string;
+	name: string;
+	arguments: string;
+}
+
+function parseStreamChunk(data: string): DeepSeekStreamChunk {
+	let chunk: DeepSeekStreamChunk;
+	try {
+		chunk = JSON.parse(data);
+	} catch {
+		throw new Error(t('error.stream.invalidChunk'));
+	}
+	if (
+		!chunk ||
+		typeof chunk !== 'object' ||
+		(!Array.isArray(chunk.choices) && !chunk.usage && !chunk.error)
+	) {
+		throw new Error(t('error.stream.invalidChunk'));
+	}
+	if (chunk.error) {
+		throw new Error(t('error.stream.finishReason', chunk.error.message ?? 'error'));
+	}
+	return chunk;
+}
+
+function appendToolCallDelta(pending: Map<number, PendingToolCall>, delta: ToolCallDelta): void {
+	if (!Number.isSafeInteger(delta.index) || delta.index < 0) {
+		throw new Error(t('error.stream.toolCallsIncomplete'));
+	}
+	const call = pending.get(delta.index) ?? { name: '', arguments: '' };
+	if (delta.id && call.id && call.id !== delta.id) {
+		throw new Error(t('error.stream.toolCallsIncomplete'));
+	}
+	call.id ??= delta.id || undefined;
+	call.name += delta.function?.name ?? '';
+	call.arguments += delta.function?.arguments ?? '';
+	pending.set(delta.index, call);
+}
+
+function finalizeToolCalls(pending: Map<number, PendingToolCall>): DeepSeekToolCall[] {
+	const ids = new Set<string>();
+	if (pending.size === 0) {
+		throw new Error(t('error.stream.toolCallsIncomplete'));
+	}
+	return [...pending.keys()]
+		.sort((a, b) => a - b)
+		.map((index) => {
+			const call = pending.get(index);
+			if (!call?.id || !call.name || ids.has(call.id)) {
+				throw new Error(t('error.stream.toolCallsIncomplete'));
+			}
+			ids.add(call.id);
+			return {
+				id: call.id,
+				type: 'function',
+				function: { name: call.name, arguments: call.arguments },
+			};
+		});
 }
 
 function reportFinalUsage(callbacks: StreamCallbacks, usage: DeepSeekUsage | undefined): void {
@@ -251,13 +278,13 @@ function resolveRetryDelayMs(retryAfterHeader: string | null): number {
 	if (!retryAfterHeader) {
 		return DEFAULT_RETRY_DELAY_MS;
 	}
-	const seconds = Number.parseFloat(retryAfterHeader);
-	if (Number.isFinite(seconds) && seconds >= 0) {
-		return Math.min(Math.round(seconds * 1000), MAX_RETRY_DELAY_MS);
+	const value = retryAfterHeader.trim();
+	if (/^\d+(?:\.\d+)?$/.test(value)) {
+		return Math.ceil(Number(value) * 1000);
 	}
-	const date = Date.parse(retryAfterHeader);
+	const date = Date.parse(value);
 	if (Number.isFinite(date)) {
-		return Math.min(Math.max(date - Date.now(), 0), MAX_RETRY_DELAY_MS);
+		return Math.max(date - Date.now(), 0);
 	}
 	return DEFAULT_RETRY_DELAY_MS;
 }

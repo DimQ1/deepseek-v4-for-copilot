@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import vscode from 'vscode';
+import { getPromptCacheUsage } from '../../client/usage';
 import { getDebugLoggingEnabled } from '../../config';
 import { LANGUAGE_MODEL_CHAT_SYSTEM_ROLE } from '../../consts';
 import { logger } from '../../logger';
@@ -684,7 +685,7 @@ class ActiveCacheDiagnosticsRun implements CacheDiagnosticsRun {
 			logger.info(
 				formatRequestLogLine(
 					this.snapshot.requestKind,
-					`[cache-trace #${this.requestId}] result cacheRate=${hitRate}%` +
+					`[cache-trace #${this.requestId}] result cacheRate=${hitRate}` +
 						` ${this.prefixLabel}=${this.resultComparison.commonPrefixSummaryChars}` +
 						` chars (${this.resultComparison.commonPrefixSummaryPercent.toFixed(1)}%)`,
 				),
@@ -861,25 +862,24 @@ function logUsage(
 	context: UsageLogContext,
 	requestId?: number,
 ): void {
-	const cacheHit = usage.prompt_cache_hit_tokens ?? 0;
-	const cacheMiss = usage.prompt_cache_miss_tokens ?? 0;
+	const { hit, miss } = getPromptCacheUsage(usage);
 	logger.info(
 		formatRequestLogLine(
 			context.requestKind,
 			`tokens${requestId ? ` #${requestId}` : ''}: ` +
 				formatModelFields(context.vscodeModelId, context.apiModelId) +
 				` prompt=${usage.prompt_tokens} completion=${usage.completion_tokens}` +
-				` | cache: hit=${cacheHit} miss=${cacheMiss} rate=${getCacheHitRate(usage)}%` +
+				` | cache: hit=${hit ?? 'n/a'} miss=${miss ?? 'n/a'} rate=${getCacheHitRate(usage)}` +
 				` | chars/tok=${charsPerToken.toFixed(2)}`,
 		),
 	);
 }
 
 function getCacheHitRate(usage: DeepSeekUsage): string {
-	const cacheHit = usage.prompt_cache_hit_tokens ?? 0;
-	const cacheMiss = usage.prompt_cache_miss_tokens ?? 0;
-	const cacheTotal = cacheHit + cacheMiss;
-	return cacheTotal > 0 ? ((cacheHit / cacheTotal) * 100).toFixed(0) : 'n/a';
+	const { hit } = getPromptCacheUsage(usage);
+	return hit !== undefined && usage.prompt_tokens > 0
+		? `${((hit / usage.prompt_tokens) * 100).toFixed(0)}%`
+		: 'n/a';
 }
 
 function summarizeVisionResolution(
@@ -1313,7 +1313,8 @@ export function createCacheTraceSnapshot(
 		model: request.model,
 		cacheTraceKey: hashString(`${request.model}:${firstMessage?.hash ?? 'empty'}`),
 		redactedComparisonInput,
-		requiresReasoningContent: request.thinking?.type === 'enabled',
+		requiresReasoningContent:
+			request.thinking?.type === 'enabled' && Boolean(request.tools?.length),
 		inputAssistantSummaries: summarizeInputAssistantMessages(inputMessages),
 		toolsHash: hashString(toolsSerialized),
 		toolSummaries,

@@ -10,9 +10,11 @@ import {
 	getToolsLimit,
 	getToolsLimitBehavior,
 } from '../config';
-import { MODELS } from '../consts';
-import { isOfficialDeepSeekBaseUrl } from '../endpoint';
+import { isOfficialDeepSeekBaseUrl, normalizeBaseUrl } from '../endpoint';
+import { t } from '../i18n';
+import { safeStringify } from '../json';
 import type { DeepSeekRequest } from '../types';
+import type { OfficialModelCatalog } from './catalog';
 import { convertMessages, countMessageChars } from './convert';
 import {
 	dumpDeepSeekRequest,
@@ -57,6 +59,7 @@ export interface PreparedChatRequest {
 
 export interface PrepareChatRequestOptions {
 	authManager: AuthManager;
+	modelCatalog: OfficialModelCatalog;
 	globalStorageUri: vscode.Uri;
 	storageUri?: vscode.Uri;
 	modelInfo: vscode.LanguageModelChatInformation;
@@ -72,6 +75,7 @@ export interface PrepareChatRequestOptions {
 
 export async function prepareChatRequest({
 	authManager,
+	modelCatalog,
 	globalStorageUri,
 	storageUri,
 	modelInfo,
@@ -88,14 +92,24 @@ export async function prepareChatRequest({
 		throw createApiKeyNotConfiguredError();
 	}
 
-	const baseUrl = getBaseUrl();
+	const baseUrl = normalizeBaseUrl(getBaseUrl());
 	const requestHeaders = resolveRequestHeaders(getRequestHeaders(), options, storageUri);
 	const client = new DeepSeekClient(baseUrl, apiKey, requestHeaders);
-	const modelDef = MODELS.find((m) => m.id === modelInfo.id);
-	const thinkingCapability = modelDef?.capabilities.thinking;
+	const apiModelId = getApiModelId(modelInfo.id);
+	const isOfficialEndpoint = isOfficialDeepSeekBaseUrl(baseUrl);
+	const models = await modelCatalog.getModels(baseUrl, apiKey, getApiModelId);
+	const modelDef = models.find((m) => m.id === modelInfo.id);
+	if (!modelDef) {
+		throw new Error(t('request.modelUnavailable', modelInfo.id));
+	}
+	const thinkingCapability = modelDef.capabilities.thinking;
 	const isThinkingModel = Boolean(thinkingCapability);
-	const nativeImageInput = modelDef?.capabilities.nativeImageInput === true;
-	const maxTokens = getMaxTokens();
+	const nativeImageInput = modelDef.capabilities.nativeImageInput === true;
+	const configuredMaxTokens = getMaxTokens();
+	const maxTokens =
+		configuredMaxTokens !== undefined && isOfficialEndpoint && apiModelId === modelInfo.id
+			? Math.min(configuredMaxTokens, modelDef.maxOutputTokens)
+			: configuredMaxTokens;
 	const visionResolution = await prepareVisionMessages({
 		messages,
 		nativeImageInput,
@@ -106,13 +120,13 @@ export async function prepareChatRequest({
 	const resolvedMessages = visionResolution.messages;
 
 	const pairing = repairToolCallPairing(
-		convertMessages(resolvedMessages, isThinkingModel, nativeImageInput),
+		convertMessages(resolvedMessages, isThinkingModel || isOfficialEndpoint, nativeImageInput),
 	);
 	const deepseekMessages = pairing.messages;
 	finalizeVisionResolutionStats(visionResolution.stats, deepseekMessages);
 
 	const { tools, budget: toolBudget } = prepareRequestTools(
-		modelDef?.capabilities.toolCalling,
+		modelDef.capabilities.toolCalling,
 		options,
 		deepseekMessages,
 		{
@@ -122,14 +136,13 @@ export async function prepareChatRequest({
 		},
 	);
 
-	const totalRequestChars = countMessageChars(deepseekMessages);
 	const hasNativeImages =
 		visionResolution.stats.imageHandlingMode === 'native' &&
 		visionResolution.stats.input.forwardedImageParts +
 			visionResolution.stats.tool.forwardedImageParts >
 			0;
 	const baseRequest: DeepSeekRequest = {
-		model: getApiModelId(modelInfo.id),
+		model: apiModelId,
 		messages: deepseekMessages,
 		stream: true,
 		tools,
@@ -150,22 +163,33 @@ export async function prepareChatRequest({
 	const configuredThinkingEffort = thinkingCapability
 		? getConfiguredThinkingEffort(options as ModelConfigurationOptions, thinkingCapability)
 		: 'none';
-	// Only force helper requests into disabled thinking on the official API.
+	// Required tool choice is incompatible with thinking on the official API.
 	// Custom endpoints keep their configured effort to preserve pre-#137 request shape.
 	const forceNoneThinking =
-		shouldForceThinkingNone(requestKind) && isOfficialDeepSeekBaseUrl(baseUrl);
+		isOfficialEndpoint &&
+		(shouldForceThinkingNone(requestKind) ||
+			(Boolean(tools?.length) && options.toolMode === vscode.LanguageModelChatToolMode.Required));
 	const thinkingEffort = forceNoneThinking ? 'none' : configuredThinkingEffort;
+	const thinking: DeepSeekRequest['thinking'] =
+		isThinkingModel || forceNoneThinking
+			? { type: thinkingEffort === 'none' ? 'disabled' : 'enabled' }
+			: undefined;
+	if (isOfficialEndpoint && (thinking?.type === 'disabled' || !tools)) {
+		for (const message of deepseekMessages) {
+			delete message.reasoning_content;
+		}
+	}
 	const request: DeepSeekRequest = {
 		...baseRequest,
+		// Chat Completions incorporates tool definitions into the cacheable prefix.
+		// Sort only after budgeting so the choice of tools still follows host priority.
+		tools:
+			isOfficialEndpoint && tools
+				? [...tools].sort((a, b) => (a.function.name < b.function.name ? -1 : 1))
+				: tools,
 		tool_choice: resolveToolChoice(baseRequest.tool_choice, options.toolMode, thinkingEffort),
-		...(isThinkingModel
-			? {
-					thinking: {
-						type: thinkingEffort === 'none' ? ('disabled' as const) : ('enabled' as const),
-					},
-					...(thinkingEffort === 'none' ? {} : { reasoning_effort: thinkingEffort }),
-				}
-			: {}),
+		thinking,
+		reasoning_effort: thinkingEffort === 'none' ? undefined : thinkingEffort,
 	};
 	dumpDeepSeekRequest(request, {
 		globalStorageUri,
@@ -203,7 +227,9 @@ export async function prepareChatRequest({
 		client,
 		request,
 		isThinkingModel,
-		totalRequestChars,
+		totalRequestChars:
+			countMessageChars(request.messages) +
+			(request.tools ? safeStringify(request.tools).length : 0),
 		hasNativeImages,
 		trailingToolResultIds: collectTrailingToolResultIds(deepseekMessages),
 		cacheDiagnostics: diagnosticsRun,
